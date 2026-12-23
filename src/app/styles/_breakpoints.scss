@@ -9,7 +9,7 @@ $breakpoints: (
   xxl: 2560px,
 );
 
-@function getBreakpoint($breakpoint-name) {
+@function get-breakpoint($breakpoint-name) {
   @if map.has-key($breakpoints, $breakpoint-name) {
     @return map.get($breakpoints, $breakpoint-name);
   } @else {
@@ -21,7 +21,7 @@ $breakpoints: (
 // @include media('min', 'sm') { ... }
 // @include media('max', 'md') { ... }
 @mixin media($type, $breakpoint-name) {
-  $breakpoint-value: getBreakpoint($breakpoint-name);
+  $breakpoint-value: get-breakpoint($breakpoint-name);
 
   @if $type == 'min' {
     @media only screen and (min-width: $breakpoint-value) {

@@ -1,3 +1,11 @@
+@use 'colors';
+
+:root {
+  --color-background: #{colors.$white};
+  --color-brand: #{colors.$blue};
+  --color-on-brand: #{colors.$white};
+}
+
 html {
-  height: 100%;
+  block-size: 100%;
 }

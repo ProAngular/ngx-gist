@@ -1,8 +1,9 @@
-import * as io from 'io-ts';
-import { Observable, catchError, map, of } from 'rxjs';
-
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+
+import { Observable, catchError, map, of } from 'rxjs';
+
+import * as io from 'io-ts';
 
 import { NgxGist, gistCodec } from './ngx-gist.model';
 import {
@@ -11,75 +12,68 @@ import {
   parsedJsonFromStringCodec,
 } from './ngx-gist.utilities';
 
+/** Fetches gists from GitHub and keeps them in the local storage. */
 @Injectable()
 export class NgxGistService {
-  private readonly httpClient = inject(HttpClient);
+  private readonly delimiter: string = '||';
 
-  private readonly delimiter = '||';
+  private readonly httpClient: HttpClient = inject(HttpClient);
 
   /**
    * Fetch gist data from GitHub.
    *
    * @param gistId GitHub gist id
-   * @returns Full gist model on success, undefined on error, null on deserialize failure.
+   * @returns Full gist model, or null when the request or the decoding fails.
    */
-  public get(gistId: string): Observable<NgxGist | null | undefined> {
+  public get(gistId: string): Observable<NgxGist | null> {
     return this.httpClient
-      .get<NgxGist | string | null | undefined>(
-        `https://api.github.com/gists/${gistId}`,
-      )
+      .get<unknown>(`https://api.github.com/gists/${gistId}`)
       .pipe(
-        catchError((error: unknown) => {
+        catchError((error: unknown): Observable<null> => {
           console.error(error);
-          return of(undefined);
+
+          return of(null);
         }),
-        map((response) => NgxGist.deserialize(response) ?? null),
+        map((response: unknown): NgxGist | null =>
+          NgxGist.deserialize(response),
+        ),
       );
   }
 
   public getFromCache(gistId: string): NgxGist | null {
-    const key = `gist${this.delimiter + gistId}`;
-    const value = localStorage.getItem(key);
-    if (value === null || !isNonEmptyString(value)) {
+    const key: string = this.getKey(gistId);
+    const value: null | string = localStorage.getItem(key);
+
+    if (!isNonEmptyString(value)) {
       // Doesn't exist in memory
       return null;
     }
 
-    const storedGist = decodeValueElseNull(storedGistFromJsonStringCodec)(
-      value,
-    );
-    if (!storedGist) {
-      // Failed to deserialize stored data (corruption?). Remote it and return.
+    const storedGist: null | StoredGist = decodeValueElseNull(
+      storedGistFromJsonStringCodec,
+    )(value);
+
+    // Remove a value that is corrupt or has since expired.
+    if (!storedGist || Date.now() > storedGist.expiration) {
       localStorage.removeItem(key);
+
       return null;
     }
 
-    const now = new Date();
-    if (now.getTime() > storedGist.expiration) {
-      // Stored value has since expired, remove it and return.
-      localStorage.removeItem(key);
-      return null;
-    }
-
-    const gist = storedGist.value;
-    // All is good, return unexpired gist
-    return new NgxGist({
-      ...gist,
-      created_at: new Date(gist.created_at),
-      updated_at: new Date(gist.updated_at),
-    });
+    return new NgxGist(storedGist.value);
   }
 
-  public setToCache(gist: NgxGist, expiresInMin?: number): void {
-    const key = `gist${this.delimiter + gist.id}`;
-    const now = new Date();
-    const expiresInMs = expiresInMin ? expiresInMin * 60000 : 0;
+  public setToCache(gist: NgxGist, expiresInMinutes: number): void {
     const value: StoredGist = {
-      expiration: now.getTime() + expiresInMs,
+      expiration: Date.now() + expiresInMinutes * 60_000,
       value: gist,
     };
-    const stringValue = JSON.stringify(value);
-    localStorage.setItem(key, stringValue);
+
+    localStorage.setItem(this.getKey(gist.id), JSON.stringify(value));
+  }
+
+  private getKey(gistId: string): string {
+    return `gist${this.delimiter}${gistId}`;
   }
 }
 

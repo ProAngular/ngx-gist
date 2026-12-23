@@ -42,9 +42,6 @@
 
 <!--
 <p align="center">
-  <a href="https://github.com/ProAngular/ngx-gist/actions/workflows/on-merge-main-deploy-gpr.yml" target="_blank">
-    <img src="https://github.com/ProAngular/ngx-gist/actions/workflows/on-merge-main-deploy-gpr.yml/badge.svg" >
-  </a>
   <a href="https://github.com/ProAngular/ngx-gist/actions/workflows/on-merge-main-deploy-npmjs.yml" target="_blank">
     <img src="https://github.com/ProAngular/ngx-gist/actions/workflows/on-merge-main-deploy-npmjs.yml/badge.svg" >
   </a>
@@ -69,32 +66,32 @@
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-## 📇 Index <a name="index"></a>
+## Index <a name="index"></a>
 
-- [ℹ️ Information](#information)
-- [📄 Description](#description)
-- [📦 Installation](#installation)
-  - [📋 Prerequisites](#prerequisites)
-  - [📥 Install Component](#install-component)
-- [💻 Usage](#usage)
-  - [⏳ Default - fetched gist](#default-fetched-gist)
-  - [🔄 Fetched gist (forced no cache)](#fetched-gist)
-  - [🎨 Setting the code style theme](#setting-the-code-style)
-  - [🎯 Displaying one specific file](#displaying-one-specific-file)
-  - [📂 Displaying multiple, specific files](#displaying-multiple-specific-files)
-  - [📝 Displaying a basic code snippet (without a remote gist)](#displaying-a-basic-code-snippet)
-  - [👻 Hiding line numbers](#hiding-line-numbers)
-- [🧩 Component API](#api)
-- [🧪 Compatibility](#compatibility)
-- [🔨 Development](#development)
-- [⚖️ Licensing](#licensing)
-- [🏁 Wrapping Up](#wrapping-up)
+- [Information](#information)
+- [Description](#description)
+- [Installation](#installation)
+  - [Prerequisites](#prerequisites)
+  - [Install Component](#install-component)
+- [Usage](#usage)
+  - [Default - fetched gist](#default-fetched-gist)
+  - [Fetched gist (forced no cache)](#fetched-gist)
+  - [Setting the code style theme](#setting-the-code-style)
+  - [Displaying one specific file](#displaying-one-specific-file)
+  - [Displaying multiple, specific files](#displaying-multiple-specific-files)
+  - [Displaying a basic code snippet (without a remote gist)](#displaying-a-basic-code-snippet)
+  - [Hiding line numbers](#hiding-line-numbers)
+- [Component API](#api)
+- [Compatibility](#compatibility)
+- [Development](#development)
+- [Licensing](#licensing)
+- [Wrapping Up](#wrapping-up)
 
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-## ℹ️ Information <a name="information"></a>
+## Information <a name="information"></a>
 
 What is Gist? Gist is an easy method to share snippets or excerpts of data with
 others. A gist can be a string of code, a bash script or some other small piece
@@ -108,13 +105,13 @@ More info in the following links:
   https://docs.github.com/en/get-started/writing-on-github/editing-and-sharing-content-with-gists/creating-gists
 - Create a gist: https://gist.github.com/
 
-<p align="right">[ <a href="#index">🔍 Index</a> ]</p>
+<p align="right">[ <a href="#index">Index</a> ]</p>
 
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-## 📄 Description <a name="description"></a>
+## Description <a name="description"></a>
 
 Behold, this package contains an Angular Material and Highlight.js styled
 element which displays your GitHub gists in a conveniant, easy to view
@@ -127,18 +124,18 @@ GitHub gists can be created here: https://gist.github.com/
 
 Enjoy!
 
-<p align="right">[ <a href="#index">🔍 Index</a> ]</p>
+<p align="right">[ <a href="#index">Index</a> ]</p>
 
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-## 📦 Installation <a name="installation"></a>
+## Installation <a name="installation"></a>
 
 Using Node Package Manager ([NPM][url-node-js]) in a new terminal window run the
 following commands to install the required dependencies.
 
-### 📋 Prerequisites <a name="prerequisites"></a>
+### Prerequisites <a name="prerequisites"></a>
 
 **Angular Material**
 
@@ -173,7 +170,7 @@ npm install io-ts --save
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-### 📥 Install Gist Components <a name="install-component"></a>
+### Install Gist Components <a name="install-component"></a>
 
 ```bash
 ng add @proangular/ngx-gist@latest
@@ -185,13 +182,13 @@ or
 npm install @proangular/ngx-gist --save
 ```
 
-<p align="right">[ <a href="#index">🔍 Index</a> ]</p>
+<p align="right">[ <a href="#index">Index</a> ]</p>
 
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-## 💻 Usage <a name="usage"></a>
+## Usage <a name="usage"></a>
 
 Import one or all of the following custom form components to use in your Angular
 application where used:
@@ -230,7 +227,7 @@ Note: For example your gist id would be `TH1515TH3G15T1D` in:
 
 https://gist.github.com/YourUserName/TH1515TH3G15T1D
 
-### ⏳ Default - fetched gist (auto cached for 24 hours) <a name="default-fetched-gist"></a>
+### Default - fetched gist (auto cached for 24 hours) <a name="default-fetched-gist"></a>
 
 ngx-gist will fetch the gist once and store it locally for 24 hours. In that
 timeframe, if the user returns or visits another page where this gist was
@@ -245,7 +242,7 @@ GitHub again.
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-### 🔄 Fetched gist (forced no cache) <a name="fetched-gist"></a>
+### Fetched gist (forced no cache) <a name="fetched-gist"></a>
 
 Force no cache. This will force ngx-gist to retrieve the content live from
 GitHub every time this content loads. This is disabled by default, but could be
@@ -259,7 +256,7 @@ useful if your gists change frequently.
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-### 🎨 Setting the code style theme <a name="setting-the-code-style"></a>
+### Setting the code style theme <a name="setting-the-code-style"></a>
 
 Select a "highlight.js" code theme to apply. Note: Only one theme can be loaded
 on a single page at a time! The first theme to load will apply to all gists on
@@ -273,7 +270,7 @@ the page.
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-### 🎯 Displaying one specific file <a name="displaying-one-specific-file"></a>
+### Displaying one specific file <a name="displaying-one-specific-file"></a>
 
 Display only one specific file when your gist has many.
 
@@ -285,7 +282,7 @@ Display only one specific file when your gist has many.
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-### 📂 Displaying multiple, specific files <a name="displaying-multiple-specific-files"></a>
+### Displaying multiple, specific files <a name="displaying-multiple-specific-files"></a>
 
 You can also display any number of specific files by name.
 
@@ -300,7 +297,7 @@ You can also display any number of specific files by name.
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-### 📝 Displaying a basic code snippet (without a remote gist) <a name="displaying-a-basic-code-snippet"></a>
+### Displaying a basic code snippet (without a remote gist) <a name="displaying-a-basic-code-snippet"></a>
 
 These are not fetched from GitHub and are brought in elsewhere from your
 application (seperate HTTP request, or statically for example). With this method
@@ -316,7 +313,7 @@ Note: no "Open Gist on GitHub" link will display.
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-### 👻 Hiding line numbers <a name="hiding-line-numbers"></a>
+### Hiding line numbers <a name="hiding-line-numbers"></a>
 
 Line numbers are enabled by default, but you can turn them off like so.
 
@@ -324,13 +321,13 @@ Line numbers are enabled by default, but you can turn them off like so.
 <ngx-gist gistId="TH1515TH3G15T1D" [showLineNumbers]="false"></ngx-gist>
 ```
 
-<p align="right">[ <a href="#index">🔍 Index</a> ]</p>
+<p align="right">[ <a href="#index">Index</a> ]</p>
 
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-## 🧩 Component API <a name="api"></a>
+## Component API <a name="api"></a>
 
 | Input Name               | Input Typing                         | Default Value | Description                                                                                                                                                                                                                                                                |
 | ------------------------ | ------------------------------------ | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -343,13 +340,13 @@ Line numbers are enabled by default, but you can turn them off like so.
 | **showLineNumbers**      | `bool`                               | `true`        | Display or hide the line numbers in your gist code snippets.                                                                                                                                                                                                               |
 | **useCache**             | `bool`                               | `true`        | Cache the GitHub gist request in local memory for 24 hours. GitHub has a request limit, so this helps in reducing bandwidth. Loads previously fetched gist content from the users machine on refresh and page re-visits.                                                   |
 
-<p align="right">[ <a href="#index">🔍 Index</a> ]</p>
+<p align="right">[ <a href="#index">Index</a> ]</p>
 
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-## 🧪 Compatibility <a name="compatibility"></a>
+## Compatibility <a name="compatibility"></a>
 
 | Angular version | @proangular/ngx-gist | Install                              |
 | --------------- | -------------------- | ------------------------------------ |
@@ -374,61 +371,46 @@ observables on the component are gone since nothing outside the component should
 have been relying on them. Tests run on Vitest instead of Karma, and Node 24 is
 required to build the library.
 
-<p align="right">[ <a href="#index">🔍 Index</a> ]</p>
+<p align="right">[ <a href="#index">Index</a> ]</p>
 
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-## 🔨 Development <a name="development"></a>
+## Development <a name="development"></a>
 
 Please submit all issues, and feature requests here:
 [https://github.com/ProAngular/ngx-gist/issues][url-new-issue]
 
-Contribution:
-
-1. Clone the repo and create a new branch:
-
-- `git clone https://github.com/ProAngular/ngx-gist.git`
-- `git checkout -b username/feature-or-bug-description`
-
-2. Bump up the version of package in `package.json` and `package-lock.json`,
-   commit all changes, push.
-
-- `git add -A`
-- `git commit -m "My commit message"`
-- `git push origin username/feature-or-bug-description`
-
-3. Submit code in published PR for review and approval. Add a good description
-   and link any possible user stories or bugs.
-
-- [Create a new pull request](https://github.com/ProAngular/ngx-gist/compare).
-
-4. Allow CI actions to completely run and verify files.
-5. Add/ping reviewers and await approval.
+- [Development](https://github.com/ProAngular/ngx-gist/blob/main/.docs/development.md)
+  has the setup, the commands and the checks.
+- [Contributing](https://github.com/ProAngular/ngx-gist/blob/main/.github/CONTRIBUTING.md)
+  explains how to make a change.
+- [Releasing](https://github.com/ProAngular/ngx-gist/blob/main/.docs/releasing.md)
+  explains how a version gets to npm.
 
 Thank you for any and all contributions!
 
-<p align="right">[ <a href="#index">🔍 Index</a> ]</p>
+<p align="right">[ <a href="#index">Index</a> ]</p>
 
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-## ⚖️ Licensing <a name="licensing"></a>
+## Licensing <a name="licensing"></a>
 
-This project is licensed under the **MIT** License. See the
-[LICENSE](LICENSE.md) file for the pertaining license text.
+This project is licensed under the **MIT** License. See the [LICENSE](LICENSE)
+file for the pertaining license text.
 
 `SPDX-License-Identifier: MIT`
 
-<p align="right">[ <a href="#index">🔍 Index</a> ]</p>
+<p align="right">[ <a href="#index">Index</a> ]</p>
 
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 <!---------------------------------------------------------------------------->
 
-## 🏁 Wrapping Up <a name="wrapping-up"></a>
+## Wrapping Up <a name="wrapping-up"></a>
 
 Thank you to the entire Angular team and community for such a great framework to
 build upon. If you have any questions, please let me know by opening an issue

@@ -8,6 +8,10 @@ import {
   parsedJsonFromStringCodec,
 } from './ngx-gist.utilities';
 
+/**
+ * A gist with its files highlighted. Use `NgxGist.create` for local code and
+ * `NgxGist.deserialize` for a response from GitHub.
+ */
 export class NgxGist implements Gist {
   public constructor(args: Gist & Pick<NgxGist, 'languageOverride'>) {
     this.comments = args.comments;
@@ -33,21 +37,15 @@ export class NgxGist implements Gist {
 
     // Additional properties
     this.languageOverride = args.languageOverride;
-    const highlightedFiles: NgxGist['highlightedFiles'] = [];
-    for (const key in this.files) {
-      if (this.files[key]) {
-        const file = this.files[key];
-        highlightedFiles.push({
-          ...file,
-          highlightedContent: getHighlightedContent(file.content),
-        });
-      }
-    }
-    this.highlightedFiles = highlightedFiles;
+    this.highlightedFiles = Object.values(this.files).map(
+      (file: GistFilesContent): HighlightedFiles[number] => ({
+        ...file,
+        highlightedContent: hljs.highlightAuto(file.content).value,
+      }),
+    );
   }
 
   /** Core gist properties */
-  /* eslint-disable @typescript-eslint/naming-convention */
   public readonly comments: number;
   public readonly comments_url: string;
   public readonly commits_url: string;
@@ -58,21 +56,20 @@ export class NgxGist implements Gist {
   public readonly forks_url: string;
   public readonly git_pull_url: string;
   public readonly git_push_url: string;
+  /** Additional properties */
+  public readonly highlightedFiles: HighlightedFiles;
   public readonly history: Array<io.TypeOf<typeof gistHistoryCodec>>;
   public readonly html_url: string;
   public readonly id: string;
+  public readonly languageOverride?: string;
   public readonly node_id: string;
   public readonly owner?: io.TypeOf<typeof gitHubUserCodec>;
   public readonly public: boolean;
   public readonly truncated: boolean;
   public readonly updated_at: Date;
+
   public readonly url: string;
   public readonly user?: unknown;
-  /* eslint-enable @typescript-eslint/naming-convention */
-
-  /** Additional properties */
-  public readonly highlightedFiles: HighlightedFiles;
-  public readonly languageOverride?: string;
 
   /**
    * Create a local, static gist object. Do not use this for fetched data.
@@ -80,32 +77,36 @@ export class NgxGist implements Gist {
    *
    * Use `deserialize` sibling function for remote "unknown" responses.
    *
-   * @param args Minimally necessary paramaters for displaying local code.
-   * @returns A 'partial' model in which unnecessary fields are dummny data.
+   * @param args Minimally necessary parameters for displaying local code.
+   * @returns A 'partial' model in which unnecessary fields are dummy data.
    */
   public static create(
-    args: { files: Files } & Partial<Pick<Gist, 'created_at' | 'description'>> & // Required // Optional
-      Pick<NgxGist, 'languageOverride'>, // Optional
+    args: Partial<Pick<Gist, 'created_at' | 'description'>> &
+      Pick<NgxGist, 'languageOverride'> & { files: Files },
   ): NgxGist {
-    const files: NgxGist['files'] = args.files.reduce((prev, curr) => {
-      const file: GistFilesContent = {
-        // Passed in values, use these.
-        content: curr.content,
-        filename: curr.filename,
-        // Leave these empty, not needed for a local, static model.
-        language: '',
-        raw_url: '',
-        size: 0,
-        truncated: false,
-        type: '',
-      };
-      return {
-        ...prev,
-        [curr.filename]: file,
-      };
-    }, {});
+    const files: NgxGist['files'] = args.files.reduce<NgxGist['files']>(
+      (
+        result: NgxGist['files'],
+        { content, filename }: Files[number],
+      ): NgxGist['files'] => ({
+        ...result,
+        [filename]: {
+          // Passed in values, use these.
+          content,
+          filename,
+          // Leave these empty, not needed for a local, static model.
+          language: '',
+          raw_url: '',
+          size: 0,
+          truncated: false,
+          type: '',
+        },
+      }),
+      {},
+    );
+
     return new NgxGist({
-      // Properties with settable values. These are the mimimum values needed
+      // Properties with settable values. These are the minimum values needed
       // for displaying non "remote".
       created_at: args.created_at ? new Date(args.created_at) : new Date(),
       description: args.description ?? '',
@@ -139,20 +140,15 @@ export class NgxGist implements Gist {
    * @returns Either the full model or null if deserialization fails.
    */
   public static deserialize(value: unknown): NgxGist | null {
-    const decoded =
+    const decoded: Gist | null =
       // Decode as object or continue
-      decodeValueElseNull(gistCodec)(value) ||
+      decodeValueElseNull(gistCodec)(value) ??
       // Decode as string or return null
       (isNonEmptyString(value)
         ? decodeValueElseNull(gistFromJsonStringCodec)(value)
         : null);
-    return decoded
-      ? new NgxGist({
-          ...decoded,
-          created_at: new Date(decoded.created_at),
-          updated_at: new Date(decoded.updated_at),
-        })
-      : null;
+
+    return decoded ? new NgxGist(decoded) : null;
   }
 }
 
@@ -162,16 +158,6 @@ type HighlightedFiles = Array<GistFilesContent & HighlightedContent>;
 
 interface HighlightedContent {
   highlightedContent: string;
-}
-
-function getHighlightedContent(
-  baseContent: string,
-  languageOverride?: string,
-): string {
-  if (languageOverride) {
-    return hljs.highlight(baseContent, { language: languageOverride }).value;
-  }
-  return hljs.highlightAuto(baseContent).value;
 }
 
 const gitHubUserCodec = io.readonly(
@@ -218,7 +204,7 @@ const gistHistoryCodec = io.readonly(
   'GistHistory',
 );
 
-const gistFilesContent = io.type({
+const gistFilesContentCodec = io.type({
   content: io.string,
   filename: io.string,
   language: io.string,
@@ -227,10 +213,11 @@ const gistFilesContent = io.type({
   truncated: io.boolean,
   type: io.string,
 });
-type GistFilesContent = io.TypeOf<typeof gistFilesContent>;
+type GistFilesContent = io.TypeOf<typeof gistFilesContentCodec>;
 
-const gistFilesCodec = io.record(io.string, gistFilesContent);
+const gistFilesCodec = io.record(io.string, gistFilesContentCodec);
 
+/** Checks that a value is a gist the way GitHub returns it. */
 export const gistCodec = io.readonly(
   io.intersection([
     io.type({

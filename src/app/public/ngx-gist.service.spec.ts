@@ -5,91 +5,141 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
+import { firstValueFrom } from 'rxjs';
+
+import type { MockInstance } from 'vitest';
+
+import { createGistResponse } from 'src/app/testing';
+
 import { NgxGist } from './ngx-gist.model';
 import { NgxGistService } from './ngx-gist.service';
-import { gistResponse } from './ngx-gist.testing';
 
-const url = 'https://api.github.com/gists/abc123';
-const key = 'gist||abc123';
+const URL: string = 'https://api.github.com/gists/abc123';
+const KEY: string = 'gist||abc123';
 
-describe('NgxGistService', () => {
-  let service: NgxGistService;
-  let http: HttpTestingController;
-  let result: NgxGist | null | undefined;
+interface Setup {
+  http: HttpTestingController;
+  service: NgxGistService;
+}
 
-  beforeEach(() => {
+function setup(): Setup {
+  onTestFinished((): void => {
     localStorage.clear();
-    result = undefined;
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        NgxGistService,
-      ],
-    });
-    service = TestBed.inject(NgxGistService);
-    http = TestBed.inject(HttpTestingController);
+  });
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      NgxGistService,
+    ],
   });
 
-  afterEach(() => {
-    http.verify();
-    vi.restoreAllMocks();
+  return {
+    http: TestBed.inject(HttpTestingController),
+    service: TestBed.inject(NgxGistService),
+  };
+}
+
+describe('NgxGistService', (): void => {
+  describe('get', (): void => {
+    it('turns the response into a gist', async (): Promise<void> => {
+      const { http, service }: Setup = setup();
+      const result: Promise<NgxGist | null> = firstValueFrom(
+        service.get('abc123'),
+      );
+
+      http.expectOne(URL).flush(createGistResponse());
+
+      const gist: NgxGist | null = await result;
+      expect(gist).toBeInstanceOf(NgxGist);
+      expect(gist?.id).toBe('abc123');
+      expect(gist?.created_at).toBeInstanceOf(Date);
+    });
+
+    it('reports a failed request and returns null', async (): Promise<void> => {
+      const { http, service }: Setup = setup();
+      const report: MockInstance<typeof console.error> = vi
+        .spyOn(console, 'error')
+        .mockReturnValue(undefined);
+      onTestFinished((): void => {
+        report.mockRestore();
+      });
+      const result: Promise<NgxGist | null> = firstValueFrom(
+        service.get('abc123'),
+      );
+
+      http.expectOne(URL).flush('bad', { status: 404, statusText: 'Missing' });
+
+      expect(await result).toBeNull();
+      expect(report).toHaveBeenCalledOnce();
+    });
+
+    it('returns null when the response is not a gist', async (): Promise<void> => {
+      const { http, service }: Setup = setup();
+      const result: Promise<NgxGist | null> = firstValueFrom(
+        service.get('abc123'),
+      );
+
+      http.expectOne(URL).flush({ id: 5 });
+
+      expect(await result).toBeNull();
+    });
   });
 
-  describe('get', () => {
-    it('deserializes a valid response into a gist model', () => {
-      service.get('abc123').subscribe((value) => (result = value));
-      http.expectOne(url).flush(gistResponse());
-      expect(result).toBeInstanceOf(NgxGist);
-      expect(result?.id).toBe('abc123');
-      expect(result?.created_at).toBeInstanceOf(Date);
+  describe('cache', (): void => {
+    it('returns null when nothing is stored', (): void => {
+      expect(setup().service.getFromCache('abc123')).toBeNull();
     });
 
-    it('returns null on an http error', () => {
-      service.get('abc123').subscribe((value) => (result = value));
-      http.expectOne(url).flush('bad', { status: 404, statusText: 'Missing' });
-      expect(result).toBeNull();
+    it('returns a gist that it stored', (): void => {
+      const { service }: Setup = setup();
+      service.setToCache(
+        NgxGist.create({ files: [{ content: 'a', filename: 'a.ts' }] }),
+        10,
+      );
+
+      const gist: NgxGist | null = service.getFromCache('');
+
+      expect(gist).toBeInstanceOf(NgxGist);
+      expect(gist?.created_at).toBeInstanceOf(Date);
+      expect(gist?.highlightedFiles).toHaveLength(1);
     });
 
-    it('returns null when the body is not a gist', () => {
-      service.get('abc123').subscribe((value) => (result = value));
-      http.expectOne(url).flush({ id: 5 });
-      expect(result).toBeNull();
-    });
-  });
+    it('keeps a gist for the given minutes', (): void => {
+      const { service }: Setup = setup();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      onTestFinished((): void => {
+        vi.useRealTimers();
+      });
+      service.setToCache(NgxGist.create({ files: [] }), 10);
 
-  describe('cache', () => {
-    it('returns null when nothing is stored', () => {
-      expect(service.getFromCache('abc123')).toBeNull();
-    });
+      vi.setSystemTime(Date.now() + 10 * 60_000);
+      expect(service.getFromCache('')).not.toBeNull();
 
-    it('round trips a gist through the cache', () => {
-      const gist = NgxGist.deserialize(gistResponse());
-      expect(gist).not.toBeNull();
-      service.setToCache(gist as NgxGist, 10);
-      const cached = service.getFromCache('abc123');
-      expect(cached).toBeInstanceOf(NgxGist);
-      expect(cached?.id).toBe('abc123');
-      expect(cached?.highlightedFiles.length).toBe(2);
+      vi.setSystemTime(Date.now() + 1);
+      expect(service.getFromCache('')).toBeNull();
     });
 
-    it('removes and ignores an expired entry', () => {
+    it('removes an expired gist', (): void => {
+      const { service }: Setup = setup();
       localStorage.setItem(
-        key,
+        KEY,
         JSON.stringify({
           expiration: Date.now() - 1000,
-          value: gistResponse(),
+          value: createGistResponse(),
         }),
       );
+
       expect(service.getFromCache('abc123')).toBeNull();
-      expect(localStorage.getItem(key)).toBeNull();
+      expect(localStorage.getItem(KEY)).toBeNull();
     });
 
-    it('removes and ignores a corrupt entry', () => {
-      localStorage.setItem(key, '{not json');
+    it('removes a corrupt gist', (): void => {
+      const { service }: Setup = setup();
+      localStorage.setItem(KEY, '{not json');
+
       expect(service.getFromCache('abc123')).toBeNull();
-      expect(localStorage.getItem(key)).toBeNull();
+      expect(localStorage.getItem(KEY)).toBeNull();
     });
   });
 });

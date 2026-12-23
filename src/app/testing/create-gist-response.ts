@@ -1,8 +1,9 @@
-/**
- * Minimal GitHub gist API response used by the specs. No network involved.
- */
-export function gistResponse(id = 'abc123'): Record<string, unknown> {
-  const base = `https://api.github.com/gists/${id}`;
+/** Builds a small answer of the GitHub API, so no spec needs the network. */
+export function createGistResponse(
+  id: string = 'abc123',
+): Record<string, unknown> {
+  const base: string = `https://api.github.com/gists/${id}`;
+
   return {
     comments: 0,
     comments_url: `${base}/comments`,

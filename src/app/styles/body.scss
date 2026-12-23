@@ -1,10 +1,10 @@
 @use 'variables' as var;
 
 body {
-  background-color: white;
+  background-color: var(--color-background);
+  block-size: 100%;
   font-family: var.$default-font-family;
-  height: 100%;
+  inline-size: 100%;
   margin: 0;
   padding: 0;
-  width: 100%;
 }

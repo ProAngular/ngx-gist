@@ -1,16 +1,11 @@
-# Ignore everything
-/*
+# Dependencies and caches
+node_modules/
+.angular/
+.cache/
 
-# Make sure production files are ignored
+# Build and test output
+coverage/
 dist/
-public/
-
-# Do not ignore the following files
-!.github/
-!src/
-!src/**
-!src/**/*
-!README.md
-
-# Re-ignore sub-directories from the above exempt directories:
-.github/CODEOWNERS
+*.bundle.*
+*.log
+*.min.*

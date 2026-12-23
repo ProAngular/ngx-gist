@@ -2,28 +2,74 @@
   "name": "@proangular/ngx-gist",
   "version": "22.0.0",
   "description": "An Angular Material and HighlighJs styled display box for GitHub gist and local code snippets.",
-  "author": "Pro Angular <webmaster@proangular.com>",
+  "keywords": [
+    "angular",
+    "box",
+    "code",
+    "gist",
+    "ngx",
+    "ngx-gist",
+    "pro",
+    "programming",
+    "snippet"
+  ],
   "homepage": "https://www.proangular.com",
+  "bugs": {
+    "url": "https://github.com/ProAngular/ngx-gist/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ProAngular/ngx-gist.git"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/proangular"
+  },
+  "license": "MIT",
+  "author": "Pro Angular <webmaster@proangular.com>",
+  "contributors": [
+    {
+      "name": "Cody Tolene",
+      "email": "webmaster@codytolene.com",
+      "url": "https://www.codytolene.com"
+    }
+  ],
   "private": false,
-  "engines": {
-    "node": ">=24.15.0 <25"
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "ng build",
-    "build:prod": "ng build --configuration production",
+    "build:package": "ng-packagr -p ng-package.json",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "lint": "ng lint",
+    "lint:fix": "ng lint --fix",
+    "lint:staged": "lint-staged",
     "ng": "ng",
-    "npm-build-package": "ng-packagr -p ng-package.json",
-    "postinstall": "is-ci || husky",
-    "prettier": "prettier --write . --log-level silent",
-    "prettier:check": "prettier --check .",
+    "prepare": "node .scripts/prepare.cli.ts",
     "start": "ng serve --open",
-    "test": "ng test",
-    "update": "ncu -u",
-    "update:check": "ncu",
-    "watch": "ng build --watch --configuration development",
-    "test:coverage": "ng test --watch=false --coverage"
+    "stylelint": "stylelint \"src/**/*.scss\"",
+    "stylelint:fix": "stylelint \"src/**/*.scss\" --fix",
+    "test": "npm run test:app && npm run test:scripts",
+    "test:app": "ng test",
+    "test:scripts": "vitest run --config .scripts/vitest.config.ts",
+    "test:watch": "ng test --watch --no-coverage",
+    "typecheck": "npm run typecheck:app && npm run typecheck:specs && npm run typecheck:scripts",
+    "typecheck:app": "ngc --project tsconfig.app.json --noEmit",
+    "typecheck:scripts": "tsc --project .scripts/tsconfig.json",
+    "typecheck:specs": "ngc --project tsconfig.spec.json --noEmit",
+    "update:angular": "ng update",
+    "update:packages:check": "ncu",
+    "update:packages:run": "ncu -u",
+    "watch": "ng build --watch --configuration development"
   },
+  "engines": {
+    "node": ">=24.24.0 <25",
+    "npm": ">=12.2.2 <13"
+  },
+  "packageManager": "npm@12.2.2",
   "peerDependencies": {
     "@angular/common": ">=22 <23",
     "@angular/core": ">=22 <23",
@@ -35,75 +81,52 @@
     "rxjs": ">=7.5 <9"
   },
   "devDependencies": {
-    "@angular/build": "^22.2.7",
-    "@angular/cdk": "^22.2.7",
-    "@angular/cli": "^22.2.7",
-    "@angular/common": "^22.2.0",
-    "@angular/compiler": "^22.2.0",
-    "@angular/compiler-cli": "^22.2.0",
-    "@angular/core": "^22.2.0",
-    "@angular/forms": "^22.2.0",
-    "@angular/material": "^22.2.7",
-    "@angular/platform-browser": "^22.2.0",
-    "@angular/router": "^22.2.0",
-    "@eslint/js": "^10.0.1",
-    "@trivago/prettier-plugin-sort-imports": "^6.0.2",
-    "@types/node": "^24",
-    "@vitest/coverage-v8": "^5.1.1",
-    "angular-eslint": "^22.7.0",
-    "eslint": "^10.15.0",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-prefer-arrow": "^1.2.3",
-    "husky": "^9.1.7",
-    "is-ci": "^4.1.0",
-    "jsdom": "^30.0.0",
-    "ng-packagr": "^22.2.6",
+    "@angular-eslint/builder": "^22.9.0",
+    "@angular/build": "^22.3.2",
+    "@angular/cdk": "^22.3.4",
+    "@angular/cli": "^22.3.2",
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/compiler-cli": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/forms": "^22.3.4",
+    "@angular/material": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "@angular/router": "^22.3.4",
+    "@proangular/eslint-config": "^22.0.0",
+    "@proangular/prettier-config": "^22.0.0",
+    "@proangular/stylelint-config": "^22.0.0",
+    "@trivago/prettier-plugin-sort-imports": "^7.0.0",
+    "@types/node": "^24.19.5",
+    "@vitest/coverage-v8": "^5.1.2",
+    "dom-accessibility-api": "^0.7.1",
+    "eslint": "^10.17.0",
+    "jsdom": "^31.3.0",
+    "lint-staged": "^17.7.1",
+    "ng-packagr": "^22.3.0",
     "npm-check-updates": "^23.1.1",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.3",
     "rxjs": "^7.8.2",
+    "stylelint": "^18.2.0",
     "tslib": "^2.8.1",
-    "typescript": "~6.0.2",
-    "typescript-eslint": "^8.72.2",
-    "vitest": "^5.0.0"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   },
-  "contributors": [
-    {
-      "name": "Cody Tolene",
-      "email": "webmaster@codytolene.com",
-      "url": "https://www.codytolene.com"
-    }
-  ],
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/ProAngular/ngx-gist.git"
-  },
-  "keywords": [
-    "pro",
-    "angular",
-    "gist",
-    "code",
-    "box",
-    "programming",
-    "snippet",
-    "ngx-gist",
-    "ngx"
-  ],
-  "bugs": {
-    "url": "https://github.com/ProAngular/ngx-gist/issues"
-  },
-  "funding": {
-    "type": "github",
-    "url": "https://github.com/sponsors/proangular"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
-  "main": "src/main.ts",
   "allowScripts": {
     "esbuild@0.28.2": true,
     "@parcel/watcher@2.6.0": true,
     "lmdb@3.5.9": true,
     "msgpackr-extract@3.0.7": true
+  },
+  "lint-staged": {
+    "*.{html,ts}": [
+      "eslint --fix --max-warnings=0 --no-warn-ignored",
+      "prettier --write"
+    ],
+    "*.{css,scss}": [
+      "stylelint --fix --allow-empty-input",
+      "prettier --write"
+    ],
+    "!(*.css|*.html|*.scss|*.ts)": "prettier --write --ignore-unknown"
   }
 }

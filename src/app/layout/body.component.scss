@@ -1,10 +1,10 @@
-@use '../styles/variables' as var;
+@use 'variables' as var;
 
 :host {
   display: block;
-  left: 0;
-  min-height: 90vh;
+  inset-block-start: var.$header-height;
+  inset-inline-start: 0;
+  min-block-size: 90vh;
   padding: 1rem;
   position: relative;
-  top: var.$header-height;
 }
