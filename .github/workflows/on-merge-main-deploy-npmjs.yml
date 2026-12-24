@@ -2,6 +2,7 @@
 # trusted publisher of the package on npmjs.com too.
 name: Release
 
+# The checks ran on the pull request, so a merge doesn't run them again.
 on:
   push:
     branches: [main]
@@ -14,14 +15,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  verify:
-    uses: ./.github/workflows/verify.yml
-
   # Creates the version's tag. A merge that leaves the version alone finds the
   # tag already there and releases nothing.
   tag:
-    needs: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
     outputs:
@@ -51,6 +49,7 @@ jobs:
     needs: tag
     if: needs.tag.outputs.created == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       # Lets npm trust this workflow and attach provenance, with no stored token.
@@ -77,6 +76,7 @@ jobs:
     needs: tag
     if: needs.tag.outputs.created == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       packages: write

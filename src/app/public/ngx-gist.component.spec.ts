@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
+  TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { Component, WritableSignal, signal } from '@angular/core';
@@ -23,7 +24,8 @@ import { HighlightJsTheme } from './ngx-gist-theme.service';
 import { NgxGistComponent } from './ngx-gist.component';
 import { NgxGist } from './ngx-gist.model';
 
-const URL: string = 'https://api.github.com/gists/abc123';
+const API: string = 'https://api.github.com/gists';
+const URL: string = `${API}/abc123`;
 const KEY: string = 'gist||abc123';
 
 @Component({
@@ -99,6 +101,30 @@ function storeGist(expiration: number): void {
     KEY,
     JSON.stringify({ expiration, value: createGistResponse() }),
   );
+}
+
+/** Keeps the report of a request that has to fail out of the test output. */
+function silenceErrors(): MockInstance<typeof console.error> {
+  const report: MockInstance<typeof console.error> = vi
+    .spyOn(console, 'error')
+    .mockReturnValue(undefined);
+  onTestFinished((): void => {
+    report.mockRestore();
+  });
+
+  return report;
+}
+
+/** Fails the way a browser does that blocks the storage of the page. */
+function blockStorage(): void {
+  const storage: MockInstance<() => Storage> = vi
+    .spyOn(window, 'localStorage', 'get')
+    .mockImplementation((): never => {
+      throw new DOMException('Access is denied.', 'SecurityError');
+    });
+  onTestFinished((): void => {
+    storage.mockRestore();
+  });
 }
 
 function getTabs(root: HTMLElement): string[] {
@@ -190,12 +216,7 @@ describe('NgxGistComponent', (): void => {
 
   it('keeps the local gist when the fetch fails', async (): Promise<void> => {
     const { fixture, host, http, root }: Setup = setup();
-    const report: MockInstance<typeof console.error> = vi
-      .spyOn(console, 'error')
-      .mockReturnValue(undefined);
-    onTestFinished((): void => {
-      report.mockRestore();
-    });
+    const report: MockInstance<typeof console.error> = silenceErrors();
     host.gist.set(createLocalGist());
     host.gistId.set('abc123');
     await settle(fixture);
@@ -207,6 +228,83 @@ describe('NgxGistComponent', (): void => {
 
     expect(getTabs(root)).toEqual(['local.js']);
     expect(report).toHaveBeenCalledOnce();
+  });
+
+  it('says so when there is nothing to show after a failed fetch', async (): Promise<void> => {
+    const { fixture, host, http, root }: Setup = setup();
+    silenceErrors();
+    host.hideGistLink.set(true);
+    host.gistId.set('abc123');
+    await settle(fixture);
+
+    http
+      .expectOne(URL)
+      .flush('nope', { status: 500, statusText: 'Server Error' });
+    await settle(fixture);
+
+    expect(getText(root)).toBe('Error loading code...');
+  });
+
+  it('shows the latest gist when an older answer comes in late', async (): Promise<void> => {
+    const { fixture, host, http, root }: Setup = setup();
+    host.gistId.set('older');
+    await settle(fixture);
+    const older: TestRequest = http.expectOne(`${API}/older`);
+    host.gistId.set('abc123');
+    await settle(fixture);
+
+    http.expectOne(URL).flush(createGistResponse());
+    await settle(fixture);
+    if (!older.cancelled) {
+      older.flush({ ...createGistResponse('older'), files: {} });
+    }
+    await settle(fixture);
+
+    expect(getTabs(root)).toEqual(['hello.ts', 'style.css']);
+  });
+
+  it('does not keep the previous gist when the next one fails', async (): Promise<void> => {
+    const { fixture, host, http, root }: Setup = setup();
+    silenceErrors();
+    host.gist.set(createLocalGist());
+    host.gistId.set('abc123');
+    await settle(fixture);
+    http.expectOne(URL).flush(createGistResponse());
+    await settle(fixture);
+    expect(getTabs(root)).toEqual(['hello.ts', 'style.css']);
+
+    host.gistId.set('missing');
+    await settle(fixture);
+    http
+      .expectOne(`${API}/missing`)
+      .flush('nope', { status: 404, statusText: 'Not Found' });
+    await settle(fixture);
+
+    expect(getTabs(root)).toEqual(['local.js']);
+  });
+
+  it('shows a gist when the browser blocks the storage', async (): Promise<void> => {
+    const { fixture, host, http, root }: Setup = setup();
+    blockStorage();
+    host.gistId.set('abc123');
+    await settle(fixture);
+
+    http.expectOne(URL).flush(createGistResponse());
+    await settle(fixture);
+
+    expect(getTabs(root)).toEqual(['hello.ts', 'style.css']);
+  });
+
+  it('stores a gist under the id that was asked for', async (): Promise<void> => {
+    const { fixture, host, http }: Setup = setup();
+    host.gistId.set('abc123/revision');
+    await settle(fixture);
+
+    http.expectOne(`${URL}/revision`).flush(createGistResponse());
+    await settle(fixture);
+
+    expect(localStorage.getItem(`${KEY}/revision`)).not.toBeNull();
+    expect(localStorage.getItem(KEY)).toBeNull();
   });
 
   it('shows only the files that are asked for', async (): Promise<void> => {
@@ -246,6 +344,22 @@ describe('NgxGistComponent', (): void => {
     ).toContain('/styles/github.css');
   });
 
+  it('changes the code theme', async (): Promise<void> => {
+    const { fixture, host }: Setup = setup();
+    onTestFinished((): void => {
+      document.getElementById('hljs-theme-import')?.remove();
+    });
+    host.codeTheme.set('github');
+    await settle(fixture);
+
+    host.codeTheme.set('vs2015');
+    await settle(fixture);
+
+    expect(
+      queryElement(document.head, '#hljs-theme-import', HTMLLinkElement).href,
+    ).toContain('/styles/vs2015.css');
+  });
+
   it('numbers the lines of a local gist', async (): Promise<void> => {
     const { fixture, host, root }: Setup = setup();
     onTestFinished((): void => {
@@ -262,6 +376,24 @@ describe('NgxGistComponent', (): void => {
     expect(
       queryElements(root, 'td.hljs-ln-code', HTMLTableCellElement).map(getText),
     ).toEqual(['let first = 1;', 'let second = 2;']);
+  });
+
+  it('numbers the lines once they are asked for', async (): Promise<void> => {
+    const { fixture, host, root }: Setup = setup();
+    onTestFinished((): void => {
+      delete window.hljs;
+    });
+    delete window.hljs;
+    host.gist.set(createLocalGist());
+    await settle(fixture);
+    expect(getLineNumbers(root)).toEqual([]);
+
+    host.showLineNumbers.set(true);
+
+    await vi.waitFor(async (): Promise<void> => {
+      await settle(fixture);
+      expect(getLineNumbers(root)).toEqual(['1', '2']);
+    });
   });
 
   it('takes the line numbers away again', async (): Promise<void> => {

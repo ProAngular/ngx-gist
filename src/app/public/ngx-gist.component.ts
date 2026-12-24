@@ -1,11 +1,10 @@
 import {
   Component,
-  DestroyRef,
   InputSignal,
-  OnInit,
   Signal,
   WritableSignal,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -15,7 +14,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
 import { MatTabsModule } from '@angular/material/tabs';
 
-import { Observable, filter, firstValueFrom } from 'rxjs';
+import { EMPTY, Observable, of, switchMap, tap } from 'rxjs';
 
 import { GistFileFilterPipe } from './ngx-gist-file-filter.pipe';
 import { NgxGistLineNumbersService } from './ngx-gist-line-numbers.service';
@@ -25,7 +24,7 @@ import {
 } from './ngx-gist-theme.service';
 import { NgxGist } from './ngx-gist.model';
 import { NgxGistService } from './ngx-gist.service';
-import { isNonEmptyValue } from './ngx-gist.utilities';
+import { isNonEmptyString } from './ngx-gist.utilities';
 
 /** A highlighted file and its lines, which are empty without line numbers. */
 type DisplayedFile = NgxGist['highlightedFiles'][number] & { lines: string[] };
@@ -38,29 +37,48 @@ type DisplayedFile = NgxGist['highlightedFiles'][number] & { lines: string[] };
   imports: [GistFileFilterPipe, MatCardModule, MatTabsModule],
   providers: [NgxGistLineNumbersService, NgxGistService, NgxGistThemeService],
 })
-export class NgxGistComponent implements OnInit {
-  private readonly destroyRef: DestroyRef = inject(DestroyRef);
+export class NgxGistComponent {
+  public constructor() {
+    effect((): void => {
+      const codeTheme: HighlightJsTheme | undefined = this.codeTheme();
 
-  /**
-   * Provide the GitHub gist id to be fetched and loaded. This can be found in
-   * URL of the gists you create. For example the id `TH1515th31DT0C0PY` in:
-   * https://gist.github.com/FakeUserName/TH1515th31DT0C0PY
-   *
-   * Default: `undefined`
-   *
-   * Tip: Alternatively, provide a value directly in the sibling input `gist`.
-   */
-  public readonly gistId: InputSignal<string | undefined> = input<string>();
+      if (codeTheme) {
+        this.ngxGistThemeService.setTheme(codeTheme);
+      }
+    });
 
-  private readonly gistId$: Observable<string | undefined> = toObservable(
-    this.gistId,
-  );
-  /** Turns true once the line numbers library had its chance to load. */
-  private readonly isReady: WritableSignal<boolean> = signal<boolean>(false);
+    effect((): void => {
+      if (this.showLineNumbers()) {
+        void this.ngxGistLineNumbersService.load();
+      }
+    });
+
+    toObservable(this.gistId)
+      .pipe(
+        // A new id cancels a request that is still open, so a late answer can't
+        // replace the gist that was asked for last.
+        switchMap((gistId: string | undefined): Observable<NgxGist | null> => {
+          this.displayedGist.set(this.gist());
+          this.hasFailed.set(false);
+
+          return isNonEmptyString(gistId) ? this.loadGist(gistId) : EMPTY;
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((gist: NgxGist | null): void => {
+        if (gist) {
+          this.displayedGist.set(gist);
+        } else {
+          // The local gist stays, if there is one.
+          this.hasFailed.set(true);
+        }
+      });
+  }
+
   private readonly ngxGistLineNumbersService: NgxGistLineNumbersService =
     inject(NgxGistLineNumbersService);
-  private readonly ngxGistService: NgxGistService = inject(NgxGistService);
 
+  private readonly ngxGistService: NgxGistService = inject(NgxGistService);
   private readonly ngxGistThemeService: NgxGistThemeService =
     inject(NgxGistThemeService);
 
@@ -69,7 +87,7 @@ export class NgxGistComponent implements OnInit {
    *
    * Default: `undefined`
    *
-   * Note: Only _one_ theme can be loaded on a single page at a time! The first
+   * Note: Only _one_ theme can be loaded on a single page at a time! The last
    * theme to load will apply to all gists on the page.
    */
   public readonly codeTheme: InputSignal<HighlightJsTheme | undefined> =
@@ -82,7 +100,7 @@ export class NgxGistComponent implements OnInit {
    *
    * Example: `'my-styles.scss'` or `'super-feature.ts'`
    *
-   * Tip: Can be either a string or string array. File names much match exactly,
+   * Tip: Can be either a string or string array. File names must match exactly,
    * be sure to remove any leading or trailing whitespace in the provided strings.
    */
   public readonly displayOnlyFileNames: InputSignal<
@@ -98,6 +116,17 @@ export class NgxGistComponent implements OnInit {
    * Default: `undefined`
    */
   public readonly gist: InputSignal<NgxGist | undefined> = input<NgxGist>();
+
+  /**
+   * Provide the GitHub gist id to be fetched and loaded. This can be found in
+   * URL of the gists you create. For example the id `TH1515th31DT0C0PY` in:
+   * https://gist.github.com/FakeUserName/TH1515th31DT0C0PY
+   *
+   * Default: `undefined`
+   *
+   * Tip: Alternatively, provide a value directly in the sibling input `gist`.
+   */
+  public readonly gistId: InputSignal<string | undefined> = input<string>();
 
   /**
    * Optionally hide the gist link which opens the gist on GitHub. The gist links
@@ -133,7 +162,12 @@ export class NgxGistComponent implements OnInit {
   /** The files of that gist, split into lines when these get numbers. */
   protected readonly displayedFiles: Signal<DisplayedFile[] | undefined> =
     computed<DisplayedFile[] | undefined>((): DisplayedFile[] | undefined => {
-      const isNumbered: boolean = this.isReady() && this.showLineNumbers();
+      const isNumbered: boolean = this.showLineNumbers();
+
+      if (isNumbered && !this.ngxGistLineNumbersService.isReady()) {
+        // Wait for the library, so the numbers don't appear a moment later.
+        return undefined;
+      }
 
       return this.displayedGist()?.highlightedFiles.map(
         (file: NgxGist['highlightedFiles'][number]): DisplayedFile => ({
@@ -145,61 +179,29 @@ export class NgxGistComponent implements OnInit {
       );
     });
 
-  public ngOnInit(): void {
-    // Load theme
-    this.setHljsTheme();
+  /** Whether the last gist could not be fetched. */
+  protected readonly hasFailed: WritableSignal<boolean> =
+    signal<boolean>(false);
 
-    void this.loadGists();
-  }
-
-  private async loadGist(gistId: string): Promise<void> {
-    if (this.useCache()) {
-      const cachedValue: NgxGist | null =
-        this.ngxGistService.getFromCache(gistId);
-      if (cachedValue) {
-        // Value is cached and not previously expired, use it.
-        this.displayedGist.set(cachedValue);
-        return;
-      }
+  private loadGist(gistId: string): Observable<NgxGist | null> {
+    if (!this.useCache()) {
+      return this.ngxGistService.get(gistId);
     }
 
-    // Fetch and hydrate model. When the fetch fails the initial gist stays.
-    const fetchedGist: NgxGist | null = await firstValueFrom(
-      this.ngxGistService.get(gistId),
+    const cachedGist: NgxGist | null = this.ngxGistService.getFromCache(gistId);
+
+    if (cachedGist) {
+      return of(cachedGist);
+    }
+
+    return this.ngxGistService.get(gistId).pipe(
+      tap((gist: NgxGist | null): void => {
+        if (gist) {
+          // The 24 hours were configurable once, but one fixed time keeps the
+          // component easy to use.
+          this.ngxGistService.setToCache(gistId, gist, 24 * 60);
+        }
+      }),
     );
-    if (!fetchedGist) {
-      return;
-    }
-    this.displayedGist.set(fetchedGist);
-
-    if (this.useCache()) {
-      // Set value in cache for reuse saving on the amount of HTTP requests.
-      // Set refresh time to be a hard coded 24 hours. This was once configurable
-      // but I decided against it for simplicities sake on ease of use.
-      this.ngxGistService.setToCache(fetchedGist, 1440);
-    }
-  }
-
-  private async loadGists(): Promise<void> {
-    // Load line numbers
-    if (this.showLineNumbers()) {
-      await this.ngxGistLineNumbersService.load();
-    }
-    this.isReady.set(true);
-
-    // Load gist(s) async
-    this.gistId$
-      .pipe(filter(isNonEmptyValue), takeUntilDestroyed(this.destroyRef))
-      .subscribe((gistId: string): void => {
-        void this.loadGist(gistId);
-      });
-  }
-
-  private setHljsTheme(): void {
-    const codeTheme: HighlightJsTheme | undefined = this.codeTheme();
-    if (!codeTheme) {
-      return;
-    }
-    this.ngxGistThemeService.setTheme(codeTheme);
   }
 }

@@ -36,23 +36,27 @@ async function setup(): Promise<Setup> {
   });
   const fixture: ComponentFixture<ExampleComponent> =
     TestBed.createComponent(ExampleComponent);
-  const requests: TestRequest[] = [];
 
-  // The examples start to fetch once the line numbers library is there.
+  const host: HTMLElement = getHost(fixture);
+
+  // The local example shows its files once the line numbers library is there.
   await vi.waitFor(async (): Promise<void> => {
     await settle(fixture);
-    requests.push(...TestBed.inject(HttpTestingController).match(URL));
-    expect(requests).toHaveLength(6);
+    expect(host.querySelector('[role="tab"]')).not.toBeNull();
   });
 
-  return { host: getHost(fixture), requests };
+  return {
+    host,
+    requests: TestBed.inject(HttpTestingController).match(URL),
+  };
 }
 
 describe('ExampleComponent', (): void => {
   it('fetches the gist of every example but the local one', async (): Promise<void> => {
-    const { host }: Setup = await setup();
+    const { host, requests }: Setup = await setup();
 
     expect(queryElements(host, 'ngx-gist', HTMLElement)).toHaveLength(7);
+    expect(requests).toHaveLength(6);
     expect(
       queryElements(host, '[role="tab"]', HTMLElement).map(getText),
     ).toEqual(['get-time.ts', 'print-hello-world.js']);

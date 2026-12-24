@@ -1,6 +1,23 @@
+import hljs from 'highlight.js';
+import type { MockInstance } from 'vitest';
+
 import { createGistResponse } from 'src/app/testing';
 
 import { NgxGist, gistCodec } from './ngx-gist.model';
+
+/** Returns the highlighted code of a local gist with two files. */
+function highlight(languageOverride: string | undefined): string[] {
+  return NgxGist.create({
+    files: [
+      { content: 'const a = 1;', filename: 'a.js' },
+      { content: 'let b = 2;', filename: 'b.js' },
+    ],
+    languageOverride,
+  }).highlightedFiles.map(
+    ({ highlightedContent }: NgxGist['highlightedFiles'][number]): string =>
+      highlightedContent,
+  );
+}
 
 describe('NgxGist', (): void => {
   describe('deserialize', (): void => {
@@ -35,6 +52,38 @@ describe('NgxGist', (): void => {
       });
 
       expect(gist?.created_at.toISOString()).toBe('2023-05-05T00:00:00.000Z');
+    });
+
+    it('accepts what GitHub leaves empty', (): void => {
+      const gist: NgxGist | null = NgxGist.deserialize({
+        ...createGistResponse(),
+        description: null,
+        files: {
+          LICENSE: {
+            content: 'MIT',
+            filename: 'LICENSE',
+            language: null,
+            raw_url: 'https://gist.githubusercontent.com/raw/abc123/LICENSE',
+            size: 3,
+            truncated: false,
+            type: 'text/plain',
+          },
+        },
+        history: [
+          {
+            change_status: {},
+            committed_at: '2024-01-01T00:00:00Z',
+            url: 'https://api.github.com/gists/abc123/1',
+            user: null,
+            version: '1',
+          },
+        ],
+      });
+
+      expect(gist?.description).toBe('');
+      expect(gist?.files['LICENSE']?.language).toBe('');
+      expect(gist?.history).toHaveLength(1);
+      expect(gist?.highlightedFiles).toHaveLength(1);
     });
 
     it('accepts a gist without an owner', (): void => {
@@ -77,6 +126,54 @@ describe('NgxGist', (): void => {
       expect(gist.description).toBe('');
       expect(gist.id).toBe('');
       expect(gist.languageOverride).toBe('typescript');
+    });
+
+    it('highlights every file in the language it is told to use', (): void => {
+      expect(highlight('plaintext')).toEqual(['const a = 1;', 'let b = 2;']);
+    });
+
+    it.each([undefined, '', 'not-a-language'])(
+      'guesses the language for %j',
+      (languageOverride: string | undefined): void => {
+        expect(highlight(languageOverride)).toEqual([
+          expect.stringContaining('<span class="hljs-'),
+          expect.stringContaining('<span class="hljs-'),
+        ]);
+      },
+    );
+
+    it('guesses the language of a large file from its first part', (): void => {
+      const guess: MockInstance<typeof hljs.highlightAuto> = vi.spyOn(
+        hljs,
+        'highlightAuto',
+      );
+      onTestFinished((): void => {
+        guess.mockRestore();
+      });
+      const line: string = '{ "name": "value" }\n';
+
+      const gist: NgxGist = NgxGist.create({
+        files: [{ content: line.repeat(1000), filename: 'large.json' }],
+      });
+
+      expect(guess).toHaveBeenCalledExactlyOnceWith(
+        line.repeat(1000).slice(0, 10_000),
+      );
+      expect(
+        gist.highlightedFiles[0]?.highlightedContent.match(
+          /<span class="hljs-attr">/g,
+        ),
+      ).toHaveLength(1000);
+    });
+
+    it('leaves a large file plain when no language fits', (): void => {
+      const content: string = ' '.repeat(10_001);
+
+      const gist: NgxGist = NgxGist.create({
+        files: [{ content, filename: 'spaces.txt' }],
+      });
+
+      expect(gist.highlightedFiles[0]?.highlightedContent).toBe(content);
     });
 
     it('uses the optional description and created date', (): void => {

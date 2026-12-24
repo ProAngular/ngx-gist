@@ -1,4 +1,4 @@
-import hljs from 'highlight.js';
+import hljs, { AutoHighlightResult } from 'highlight.js';
 import * as io from 'io-ts';
 
 import {
@@ -40,7 +40,10 @@ export class NgxGist implements Gist {
     this.highlightedFiles = Object.values(this.files).map(
       (file: GistFilesContent): HighlightedFiles[number] => ({
         ...file,
-        highlightedContent: hljs.highlightAuto(file.content).value,
+        highlightedContent: highlightContent(
+          file.content,
+          this.languageOverride,
+        ),
       }),
     );
   }
@@ -61,6 +64,10 @@ export class NgxGist implements Gist {
   public readonly history: Array<io.TypeOf<typeof gistHistoryCodec>>;
   public readonly html_url: string;
   public readonly id: string;
+  /**
+   * The `highlight.js` language of every file, by name or alias. Without one, or
+   * with one that `highlight.js` does not know, it guesses the language.
+   */
   public readonly languageOverride?: string;
   public readonly node_id: string;
   public readonly owner?: io.TypeOf<typeof gitHubUserCodec>;
@@ -160,6 +167,36 @@ interface HighlightedContent {
   highlightedContent: string;
 }
 
+/**
+ * `highlight.js` guesses a language by trying every one it has on the code. That
+ * takes seconds for a large file, so only the first characters are used for it.
+ */
+const GUESS_LENGTH: number = 10_000;
+
+function highlightContent(content: string, languageOverride?: string): string {
+  // An unknown language would throw, so that one is guessed too.
+  if (languageOverride && hljs.getLanguage(languageOverride)) {
+    return hljs.highlight(content, { language: languageOverride }).value;
+  }
+
+  const guess: AutoHighlightResult = hljs.highlightAuto(
+    content.slice(0, GUESS_LENGTH),
+  );
+
+  return content.length > GUESS_LENGTH
+    ? hljs.highlight(content, { language: guess.language ?? 'plaintext' }).value
+    : guess.value;
+}
+
+/** GitHub sends `null` for a text that is empty. The model has `''` instead. */
+const gitHubTextCodec = new io.Type<string, string, unknown>(
+  'GitHubText',
+  (value: unknown): value is string => io.string.is(value),
+  (value: unknown, context: io.Context): io.Validation<string> =>
+    value === null ? io.success('') : io.string.validate(value, context),
+  io.identity,
+);
+
 const gitHubUserCodec = io.readonly(
   io.type({
     avatar_url: io.string,
@@ -167,7 +204,7 @@ const gitHubUserCodec = io.readonly(
     followers_url: io.string,
     following_url: io.string,
     gists_url: io.string,
-    gravatar_id: io.string,
+    gravatar_id: gitHubTextCodec,
     html_url: io.string,
     id: io.number,
     login: io.string,
@@ -185,7 +222,8 @@ const gitHubUserCodec = io.readonly(
 );
 
 const gistHistoryChangeStatusCodec = io.readonly(
-  io.type({
+  // GitHub leaves the numbers out when it can't tell them.
+  io.partial({
     additions: io.number,
     deletions: io.number,
     total: io.number,
@@ -198,7 +236,7 @@ const gistHistoryCodec = io.readonly(
     change_status: gistHistoryChangeStatusCodec,
     committed_at: io.union([dateCodec, io.string]),
     url: io.string,
-    user: gitHubUserCodec,
+    user: io.union([gitHubUserCodec, io.null]),
     version: io.string,
   }),
   'GistHistory',
@@ -207,7 +245,7 @@ const gistHistoryCodec = io.readonly(
 const gistFilesContentCodec = io.type({
   content: io.string,
   filename: io.string,
-  language: io.string,
+  language: gitHubTextCodec,
   raw_url: io.string,
   size: io.number,
   truncated: io.boolean,
@@ -217,7 +255,10 @@ type GistFilesContent = io.TypeOf<typeof gistFilesContentCodec>;
 
 const gistFilesCodec = io.record(io.string, gistFilesContentCodec);
 
-/** Checks that a value is a gist the way GitHub returns it. */
+/**
+ * Decodes a gist the way GitHub returns it. Use `decode` for a response, because
+ * it also turns a language or a description that is `null` into an empty text.
+ */
 export const gistCodec = io.readonly(
   io.intersection([
     io.type({
@@ -225,7 +266,7 @@ export const gistCodec = io.readonly(
       comments_url: io.string,
       commits_url: io.string,
       created_at: io.union([dateCodec, io.string]),
-      description: io.string,
+      description: gitHubTextCodec,
       files: gistFilesCodec,
       forks: io.UnknownArray,
       forks_url: io.string,

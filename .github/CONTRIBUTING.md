@@ -25,13 +25,16 @@ them with `--no-verify`, because the pull request runs the same checks.
 ## Checks on a pull request
 
 The Verify workflow runs the audit, format, lint, types, unit tests and both
-builds. It has to pass before a merge. Pull requests are squash merged, so
-`main` has one commit for each of them.
+builds. It has to pass before a merge. A new push stops the checks of the commit
+before it. Pull requests are squash merged, so `main` has one commit for each of
+them.
 
 ## Dependencies
 
-Dependabot opens grouped updates every week and security updates right away.
-Nothing is merged automatically. Two kinds of updates need a hand:
+Dependabot only opens security updates, and they run the same checks as every
+other pull request. Routine updates are off, because each one would start those
+checks. `npm outdated` lists what is newer, and such updates go into a normal
+pull request. Nothing is merged automatically. Two kinds of updates need a hand:
 
 - Angular majors go through `npm run update:angular`, which also changes the
   code.

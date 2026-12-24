@@ -1,7 +1,7 @@
 {
   "name": "@proangular/ngx-gist",
-  "version": "22.0.0",
-  "description": "An Angular Material and HighlighJs styled display box for GitHub gist and local code snippets.",
+  "version": "22.1.0",
+  "description": "An Angular Material and HighlightJs styled display box for GitHub gist and local code snippets.",
   "keywords": [
     "angular",
     "box",

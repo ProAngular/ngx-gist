@@ -17,11 +17,6 @@ export function isStringArray(value: unknown): value is string[] {
   );
 }
 
-/** Checks for anything but `null` and `undefined`, so `0` and `''` pass. */
-export function isNonEmptyValue<T>(value: T): value is NonNullable<T> {
-  return value !== null && value !== undefined;
-}
-
 /**
  * Plain io-ts codec for `Date` instances. It replaces the `date` codec that
  * used to come from `io-ts-types`.

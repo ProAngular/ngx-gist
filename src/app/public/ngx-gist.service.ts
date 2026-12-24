@@ -40,36 +40,64 @@ export class NgxGistService {
       );
   }
 
+  /**
+   * Reads a gist from the local storage.
+   *
+   * @param gistId GitHub gist id
+   * @returns Full gist model, or null when there is none that is still valid.
+   */
   public getFromCache(gistId: string): NgxGist | null {
     const key: string = this.getKey(gistId);
-    const value: null | string = localStorage.getItem(key);
 
-    if (!isNonEmptyString(value)) {
-      // Doesn't exist in memory
+    try {
+      const value: null | string = localStorage.getItem(key);
+
+      if (!isNonEmptyString(value)) {
+        // Doesn't exist in memory
+        return null;
+      }
+
+      const storedGist: null | StoredGist = decodeValueElseNull(
+        storedGistFromJsonStringCodec,
+      )(value);
+
+      // Remove a value that is corrupt or has since expired.
+      if (!storedGist || Date.now() > storedGist.expiration) {
+        localStorage.removeItem(key);
+
+        return null;
+      }
+
+      return new NgxGist(storedGist.value);
+    } catch {
+      // The browser blocks the storage, so GitHub has to answer every time.
       return null;
     }
-
-    const storedGist: null | StoredGist = decodeValueElseNull(
-      storedGistFromJsonStringCodec,
-    )(value);
-
-    // Remove a value that is corrupt or has since expired.
-    if (!storedGist || Date.now() > storedGist.expiration) {
-      localStorage.removeItem(key);
-
-      return null;
-    }
-
-    return new NgxGist(storedGist.value);
   }
 
-  public setToCache(gist: NgxGist, expiresInMinutes: number): void {
+  /**
+   * Keeps a gist in the local storage.
+   *
+   * @param gistId The id that the gist was asked for with. It can name a
+   * revision, which the id in the gist itself does not.
+   * @param gist Full gist model
+   * @param expiresInMinutes How long the gist is valid
+   */
+  public setToCache(
+    gistId: string,
+    gist: NgxGist,
+    expiresInMinutes: number,
+  ): void {
     const value: StoredGist = {
       expiration: Date.now() + expiresInMinutes * 60_000,
       value: gist,
     };
 
-    localStorage.setItem(this.getKey(gist.id), JSON.stringify(value));
+    try {
+      localStorage.setItem(this.getKey(gistId), JSON.stringify(value));
+    } catch {
+      // The storage is full or blocked. The gist is on the page all the same.
+    }
   }
 
   private getKey(gistId: string): string {

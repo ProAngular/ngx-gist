@@ -42,7 +42,7 @@
       }
     </mat-tab-group>
   } @else {
-    Loading Code Snippet...
+    {{ hasFailed() ? 'Error loading code...' : 'Loading Code Snippet...' }}
   }
   @if (gistId(); as gid) {
     <mat-card-footer>

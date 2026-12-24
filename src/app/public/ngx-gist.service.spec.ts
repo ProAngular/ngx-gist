@@ -94,11 +94,12 @@ describe('NgxGistService', (): void => {
     it('returns a gist that it stored', (): void => {
       const { service }: Setup = setup();
       service.setToCache(
+        'abc123',
         NgxGist.create({ files: [{ content: 'a', filename: 'a.ts' }] }),
         10,
       );
 
-      const gist: NgxGist | null = service.getFromCache('');
+      const gist: NgxGist | null = service.getFromCache('abc123');
 
       expect(gist).toBeInstanceOf(NgxGist);
       expect(gist?.created_at).toBeInstanceOf(Date);
@@ -111,13 +112,13 @@ describe('NgxGistService', (): void => {
       onTestFinished((): void => {
         vi.useRealTimers();
       });
-      service.setToCache(NgxGist.create({ files: [] }), 10);
+      service.setToCache('abc123', NgxGist.create({ files: [] }), 10);
 
       vi.setSystemTime(Date.now() + 10 * 60_000);
-      expect(service.getFromCache('')).not.toBeNull();
+      expect(service.getFromCache('abc123')).not.toBeNull();
 
       vi.setSystemTime(Date.now() + 1);
-      expect(service.getFromCache('')).toBeNull();
+      expect(service.getFromCache('abc123')).toBeNull();
     });
 
     it('removes an expired gist', (): void => {

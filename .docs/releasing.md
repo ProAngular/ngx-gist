@@ -10,12 +10,14 @@ package. Nobody tags or publishes by hand.
 2. Set the version with `npm version 22.1.0 --no-git-tag-version`, which updates
    `package.json` and `package-lock.json`.
 3. Open a pull request to `main` titled `vX.Y.Z - Short description` and wait
-   for the Verify workflow to pass.
+   for the Verify workflow to pass. If the branch is behind `main`, update it
+   first, so the checks run on the code that gets released.
 4. Squash merge it.
 
-The Release workflow then runs the checks again, creates the `vX.Y.Z` tag and
-publishes that tag to npm with provenance, and to GitHub Packages. If the tag
-already exists it stops without publishing.
+The Release workflow then creates the `vX.Y.Z` tag and publishes that tag to npm
+with provenance, and to GitHub Packages. If the tag already exists it stops
+without publishing. It does not run the checks again, so nothing may reach
+`main` without passing them on a pull request.
 
 If publishing fails after the tag was created, fix the cause and use "Re-run
 failed jobs" on that run. A new run finds the tag and publishes nothing.

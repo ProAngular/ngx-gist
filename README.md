@@ -20,7 +20,7 @@
     </a>
   </p>
   <p align="center">
-    An Angular Material and HighlighJs styled display box for GitHub gist snippets and local code examples.
+    An Angular Material and HighlightJs styled display box for GitHub gist snippets and local code examples.
   </p>
 </div>
 
@@ -114,7 +114,7 @@ More info in the following links:
 ## Description <a name="description"></a>
 
 Behold, this package contains an Angular Material and Highlight.js styled
-element which displays your GitHub gists in a conveniant, easy to view
+element which displays your GitHub gists in a convenient, easy to view
 interface. Don't have a gist? No problem, display your own code snippets by just
 passing in a direct model (`NgxGist.create({ ... })`)! All files from the
 remote/local gist are displayed in separate tabs for users to easily navigate.
@@ -221,7 +221,7 @@ Decide if you'd like to display a local, or remote gist:
 
 1. Provide your gist id into the input `gistId`, or
 
-2. Provide a direct `NgxGist` mobdel in the input `gist`.
+2. Provide a direct `NgxGist` model in the input `gist`.
 
 Note: For example your gist id would be `TH1515TH3G15T1D` in:
 
@@ -259,7 +259,7 @@ useful if your gists change frequently.
 ### Setting the code style theme <a name="setting-the-code-style"></a>
 
 Select a "highlight.js" code theme to apply. Note: Only one theme can be loaded
-on a single page at a time! The first theme to load will apply to all gists on
+on a single page at a time! The last theme to load will apply to all gists on
 the page.
 
 ```html
@@ -300,13 +300,24 @@ You can also display any number of specific files by name.
 ### Displaying a basic code snippet (without a remote gist) <a name="displaying-a-basic-code-snippet"></a>
 
 These are not fetched from GitHub and are brought in elsewhere from your
-application (seperate HTTP request, or statically for example). With this method
+application (separate HTTP request, or statically for example). With this method
 you can display code snippets without having to create a remote gist. You can
 easily create a new code snippet/gist object using `NgxGist.create({ ... })`.
 Note: no "Open Gist on GitHub" link will display.
 
 ```html
 <ngx-gist [gist]="localGistObject"></ngx-gist>
+```
+
+The language of the code is guessed, which can go wrong for short snippets. Set
+`languageOverride` to a [language of highlight.js][url-hljs-languages] to choose
+it yourself. It applies to every file of the gist.
+
+```ts
+const localGistObject: NgxGist = NgxGist.create({
+  files: [{ content: 'const answer = 42;', filename: 'answer.ts' }],
+  languageOverride: 'typescript',
+});
 ```
 
 <!---------------------------------------------------------------------------->
@@ -329,16 +340,15 @@ Line numbers are enabled by default, but you can turn them off like so.
 
 ## Component API <a name="api"></a>
 
-| Input Name               | Input Typing                         | Default Value | Description                                                                                                                                                                                                                                                                |
-| ------------------------ | ------------------------------------ | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **codeTheme**            | `HighlightJsTheme \| undefined`      | `undefined`   | The `highlight.js` code theme to use and display. Note: Only _one_ theme can be loaded on a single page at a time! The first theme to load will apply to all gists on the page. Available themes here: https://unpkg.com/browse/highlight.js@11.6.0/styles/                |
-| **displayOnlyFileNames** | `string \| string[] \| undefined`    | `undefined`   | Display in the DOM only the selected filename(s) from the gists files array. Can be either a string or string array. File names much match exactly, be sure to remove any leading or trailing whitespace in the provided strings.                                          |
-| **gist**                 | `NgxGist \| undefined`               | `undefined`   | Provide a static gist model here directly which will be displayed if no `gistId` is provided for remote fetching. Also this model will be displayed should a fetch fail when retrieving `gistId`, or overwritten once the pertaining `gistId` data is fetched.             |
-| **gistId**               | `string`                             | `undefined`   | Provide the GitHub gist id to be fetched and loaded. This can be found in URL of the gists you create. For example the id `TH1515TH3G15T1D` in: https://gist.github.com/YourUserName/TH1515TH3G15T1D. Alternatively, provide a value directly in the sibling input `gist`. |
-| **hideGistLink**         | `bool`                               | `false`       | Optionally hide the gist link which opens the gist on GitHub. The gist links automatically display for remote gists, but can be hidden with this feature.                                                                                                                  |
-| **materialTheme**        | `MaterialPrebuiltTheme \| undefined` | `undefined`   | Define a material core theme to apply. Ideally, you should already have your global material theme set at the root of your project so try to avoid using this if possible. Note: These are loaded from the CDN: `https://unpkg.com`                                        |
-| **showLineNumbers**      | `bool`                               | `true`        | Display or hide the line numbers in your gist code snippets.                                                                                                                                                                                                               |
-| **useCache**             | `bool`                               | `true`        | Cache the GitHub gist request in local memory for 24 hours. GitHub has a request limit, so this helps in reducing bandwidth. Loads previously fetched gist content from the users machine on refresh and page re-visits.                                                   |
+| Input Name               | Input Typing                      | Default Value | Description                                                                                                                                                                                                                                                                |
+| ------------------------ | --------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **codeTheme**            | `HighlightJsTheme \| undefined`   | `undefined`   | The `highlight.js` code theme to use and display. Note: Only _one_ theme can be loaded on a single page at a time! The last theme to load will apply to all gists on the page. Available themes here: https://unpkg.com/browse/highlight.js@11.6.0/styles/                 |
+| **displayOnlyFileNames** | `string \| string[] \| undefined` | `undefined`   | Display in the DOM only the selected filename(s) from the gists files array. Can be either a string or string array. File names must match exactly, be sure to remove any leading or trailing whitespace in the provided strings.                                          |
+| **gist**                 | `NgxGist \| undefined`            | `undefined`   | Provide a static gist model here directly which will be displayed if no `gistId` is provided for remote fetching. Also this model will be displayed should a fetch fail when retrieving `gistId`, or overwritten once the pertaining `gistId` data is fetched.             |
+| **gistId**               | `string`                          | `undefined`   | Provide the GitHub gist id to be fetched and loaded. This can be found in URL of the gists you create. For example the id `TH1515TH3G15T1D` in: https://gist.github.com/YourUserName/TH1515TH3G15T1D. Alternatively, provide a value directly in the sibling input `gist`. |
+| **hideGistLink**         | `bool`                            | `false`       | Optionally hide the gist link which opens the gist on GitHub. The gist links automatically display for remote gists, but can be hidden with this feature.                                                                                                                  |
+| **showLineNumbers**      | `bool`                            | `true`        | Display or hide the line numbers in your gist code snippets.                                                                                                                                                                                                               |
+| **useCache**             | `bool`                            | `true`        | Cache the GitHub gist request in local memory for 24 hours. GitHub has a request limit, so this helps in reducing bandwidth. Loads previously fetched gist content from the users machine on refresh and page re-visits.                                                   |
 
 <p align="right">[ <a href="#index">Index</a> ]</p>
 
@@ -429,5 +439,7 @@ Cody Tolene
 
 <!-- LINKS -->
 
+[url-hljs-languages]:
+  https://github.com/highlightjs/highlight.js/blob/main/SUPPORTED_LANGUAGES.md
 [url-new-issue]: https://github.com/ProAngular/ngx-gist/issues
 [url-node-js]: https://nodejs.org/

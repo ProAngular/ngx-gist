@@ -4,7 +4,6 @@ import {
   dateCodec,
   decodeValueElseNull,
   isNonEmptyString,
-  isNonEmptyValue,
   isStringArray,
   parsedJsonFromStringCodec,
 } from './ngx-gist.utilities';
@@ -25,15 +24,6 @@ describe('isStringArray', (): void => {
     expect(isStringArray([])).toBe(true);
     expect(isStringArray(['a', 1])).toBe(false);
     expect(isStringArray('a')).toBe(false);
-  });
-});
-
-describe('isNonEmptyValue', (): void => {
-  it('rejects only null and undefined', (): void => {
-    expect(isNonEmptyValue(0)).toBe(true);
-    expect(isNonEmptyValue('')).toBe(true);
-    expect(isNonEmptyValue(null)).toBe(false);
-    expect(isNonEmptyValue(undefined)).toBe(false);
   });
 });
 

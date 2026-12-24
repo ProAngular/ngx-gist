@@ -1,10 +1,13 @@
 version: 2
 
+# Every pull request starts the checks, so there are no routine updates. The limit
+# of 0 turns those off and leaves security updates on.
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     groups:
       minor-and-patch:
         applies-to: version-updates
@@ -28,6 +31,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 0
     groups:
       actions:
         patterns: ['*']
