@@ -1,9 +1,15 @@
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
-import { ExampleComponent } from './example/example.component';
-import { BodyComponent, FooterComponent, HeaderComponent } from './layout';
+import {
+  BodyComponent,
+  FooterComponent,
+  HeaderComponent,
+} from 'src/app/layout';
 
+import { ExampleComponent } from 'src/app/example/example.component';
+
+/** The demo application, which shows every way to use the library. */
 @Component({
   selector: 'ngx-root',
   imports: [

@@ -1,26 +1,48 @@
 <mat-card class="code-container">
-  @if (displayedGist(); as gist) {
+  @if (displayedFiles(); as files) {
     <mat-tab-group>
       @for (
-        file of gist.highlightedFiles | gistFileFilter: displayOnlyFileNames();
-        track file
+        file of files | gistFileFilter: displayOnlyFileNames();
+        track file.filename
       ) {
         <mat-tab [label]="file.filename">
           <pre>
-            @if (applyLineNumbers(file.highlightedContent); as content) {
+            @if (file.lines.length > 0) {
+              <code class="numbered">
+                <table class="hljs-ln">
+                  <tbody>
+                    @for (line of file.lines; track $index) {
+                      <tr>
+                        <td
+                          class="hljs-ln-line hljs-ln-numbers"
+                          [attr.data-line-number]="$index + 1"
+                        >
+                          <div
+                            class="hljs-ln-n"
+                            [attr.data-line-number]="$index + 1"
+                          ></div>
+                        </td>
+                        <td
+                          class="hljs-ln-line hljs-ln-code"
+                          [attr.data-line-number]="$index + 1"
+                          [innerHTML]="line"
+                        ></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </code>
+            } @else {
               <code
-                [innerHTML]="content"
+                [innerHTML]="file.highlightedContent"
               ></code>
             }
-            <ng-template #error>
-              <code>Error loading code...</code>
-            </ng-template>
           </pre>
         </mat-tab>
       }
     </mat-tab-group>
   } @else {
-    Loading Code Snippet...
+    {{ hasFailed() ? 'Error loading code...' : 'Loading Code Snippet...' }}
   }
   @if (gistId(); as gid) {
     <mat-card-footer>

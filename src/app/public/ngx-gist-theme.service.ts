@@ -1,45 +1,44 @@
-import { DOCUMENT } from '@angular/common';
-import { Injectable, inject } from '@angular/core';
+import { DOCUMENT, Injectable, inject } from '@angular/core';
 
+/** Loads the stylesheet of a `highlight.js` theme, one for the whole page. */
 @Injectable({ providedIn: 'root' }) // Must be a singleton
 export class NgxGistThemeService {
   private readonly document: Document = inject(DOCUMENT);
 
-  private importElHljsTheme: HTMLLinkElement | null = null;
+  public setTheme(highlightJsTheme: HighlightJsTheme): void {
+    const id: string = 'hljs-theme-import';
+    const current: HTMLElement | null = this.document.getElementById(id);
 
-  public setTheme(hilightJsTheme: HighlightJsTheme): void {
-    const hljsThemeId = 'hljs-theme-import';
-    const hljsThemeLinkEl = this.document.getElementById(hljsThemeId);
+    if (current) {
+      if (highlightJsTheme === 'default') {
+        // Keep the theme that is already in use.
+        return;
+      }
 
-    if (hljsThemeLinkEl && hilightJsTheme === 'default') {
-      // Default theme already in use, return.
-      return;
-    } else if (hljsThemeLinkEl && hilightJsTheme !== 'default') {
-      // Override previously used theme, but remove it first.
-      this.document.head.removeChild(hljsThemeLinkEl);
+      current.remove();
     }
 
-    const version = '11.11.1'; // Update with version!
-    const url = `highlight.js@${version}/styles/${hilightJsTheme}.css`;
-    this.importElHljsTheme = this.document.createElement('link');
-    this.importElHljsTheme.href = `https://unpkg.com/${url}`;
-    this.importElHljsTheme.rel = 'stylesheet';
-    this.importElHljsTheme.id = hljsThemeId;
-    this.document.head.appendChild(this.importElHljsTheme);
+    const version: string = '11.11.1'; // Update with version!
+    const link: HTMLLinkElement = this.document.createElement('link');
+    link.href = `https://unpkg.com/highlight.js@${version}/styles/${highlightJsTheme}.css`;
+    link.id = id;
+    link.rel = 'stylesheet';
+    this.document.head.appendChild(link);
   }
 }
 
+/** The names of the themes that `highlight.js` ships. */
 export type HighlightJsTheme =
   | 'a11y-dark'
   | 'a11y-light'
   | 'agate'
-  | 'androidstudio'
   | 'an-old-hope'
+  | 'androidstudio'
   | 'arduino-light'
   | 'arta'
   | 'ascetic'
-  | 'atom-one-dark'
   | 'atom-one-dark-reasonable'
+  | 'atom-one-dark'
   | 'atom-one-light'
   | 'brown-paper'
   | 'codepen-embed'
@@ -51,9 +50,9 @@ export type HighlightJsTheme =
   | 'far'
   | 'felipec'
   | 'foundation'
-  | 'github'
-  | 'github-dark'
   | 'github-dark-dimmed'
+  | 'github-dark'
+  | 'github'
   | 'gml'
   | 'googlecode'
   | 'gradient-dark'
@@ -71,8 +70,8 @@ export type HighlightJsTheme =
   | 'lioshi'
   | 'magula'
   | 'mono-blue'
-  | 'monokai'
   | 'monokai-sublime'
+  | 'monokai'
   | 'night-owl'
   | 'nnfx-dark'
   | 'nnfx-light'

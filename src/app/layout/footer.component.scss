@@ -1,25 +1,23 @@
-@use '../styles/variables' as var;
+@use 'variables' as var;
 
 :host {
   display: block;
-  margin-top: var.$header-height;
+  margin-block-start: var.$header-height;
 }
 
 footer {
-  align-content: center;
   align-items: center;
-  background-color: #1775d1;
-  color: #ffffff;
+  background-color: var(--color-brand);
+  block-size: 420px;
+  color: var(--color-on-brand);
   display: flex;
-  flex-direction: column;
-  flex-wrap: nowrap;
-  height: 420px;
-  justify-content: center;
+  flex-flow: column nowrap;
+  inline-size: 100%;
   overflow: hidden;
+  place-content: center center;
   text-align: center;
-  width: 100%;
 
   > a > img {
-    max-width: 200px;
+    max-inline-size: 200px;
   }
 }

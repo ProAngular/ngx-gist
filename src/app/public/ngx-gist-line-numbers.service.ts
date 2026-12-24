@@ -1,58 +1,75 @@
-import hljs, { HLJSApi } from 'highlight.js';
 import {
-  Observable,
-  defaultIfEmpty,
-  filter,
-  firstValueFrom,
-  from,
-  map,
-} from 'rxjs';
+  DOCUMENT,
+  Injectable,
+  Signal,
+  WritableSignal,
+  inject,
+  signal,
+} from '@angular/core';
 
-import { DOCUMENT } from '@angular/common';
-import { Injectable, inject } from '@angular/core';
+import hljs, { HLJSApi } from 'highlight.js';
 
+/** Adds the line numbers library to `highlight.js`, once for the whole page. */
 @Injectable({ providedIn: 'root' }) // Must be a singleton
 export class NgxGistLineNumbersService {
   private readonly document: Document = inject(DOCUMENT);
 
-  private isLoaded = false;
+  private readonly hasLoaded: WritableSignal<boolean> = signal<boolean>(false);
+
+  /** Turns true once the library had its chance to load, also when it failed. */
+  public readonly isReady: Signal<boolean> = this.hasLoaded.asReadonly();
+
+  /**
+   * Splits highlighted code into lines that each have complete tags. The list is
+   * empty when there is nothing to number, which is when the library isn't
+   * loaded or the code has fewer than two lines.
+   */
+  public getLines(highlightedContent: string): string[] {
+    // The library can't handle an empty string.
+    if (!highlightedContent) {
+      return [];
+    }
+
+    const template: HTMLTemplateElement =
+      this.document.createElement('template');
+    template.innerHTML =
+      this.document.defaultView?.hljs?.lineNumbersValue?.(highlightedContent) ??
+      '';
+
+    return [...template.content.querySelectorAll('.hljs-ln-code')].map(
+      (cell: Element): string => cell.innerHTML,
+    );
+  }
 
   public async load(): Promise<void> {
-    if (
-      this.isLoaded ||
-      typeof this.document.defaultView?.hljs?.initLineNumbersOnLoad ===
-        'function'
-    ) {
+    if (this.hasLoaded()) {
       return;
     }
 
     try {
-      if (this.document.defaultView) {
-        // Ensure hljs is available before we load the dependent library
-        this.document.defaultView.hljs = hljs;
-      } else {
+      const view: null | Window = this.document.defaultView;
+
+      if (!view) {
         throw new Error(
-          `Unable to access default view to apply "highlight.js" package.`,
+          'Unable to access default view to apply "highlight.js" package.',
         );
       }
 
-      const result = await firstValueFrom(this.loadHljsLineNumbersLibrary());
-      if (result) {
-        this.document.defaultView?.hljs?.initLineNumbersOnLoad?.();
+      if (typeof view.hljs?.initLineNumbersOnLoad === 'function') {
+        return;
       }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      this.isLoaded = true;
-    }
-  }
 
-  private loadHljsLineNumbersLibrary(): Observable<unknown> {
-    return from(import('highlightjs-line-numbers.js' as const)).pipe(
-      map((module) => module?.default), // Optional chaining makes it cleaner
-      filter(Boolean), // `Boolean` acts as a filter to remove falsy values
-      defaultIfEmpty(null),
-    );
+      // The library adds its functions to `window.hljs` while it is imported, so
+      // that has to be there first.
+      view.hljs = hljs;
+      // It has no types. `as const` keeps TypeScript from looking for them.
+      await import('highlightjs-line-numbers.js' as const);
+      view.hljs.initLineNumbersOnLoad?.();
+    } catch (error: unknown) {
+      console.error(error);
+    } finally {
+      this.hasLoaded.set(true);
+    }
   }
 }
 

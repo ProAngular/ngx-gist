@@ -1,4 +1,4 @@
-import hljs from 'highlight.js';
+import hljs, { AutoHighlightResult } from 'highlight.js';
 import * as io from 'io-ts';
 
 import {
@@ -8,6 +8,10 @@ import {
   parsedJsonFromStringCodec,
 } from './ngx-gist.utilities';
 
+/**
+ * A gist with its files highlighted. Use `NgxGist.create` for local code and
+ * `NgxGist.deserialize` for a response from GitHub.
+ */
 export class NgxGist implements Gist {
   public constructor(args: Gist & Pick<NgxGist, 'languageOverride'>) {
     this.comments = args.comments;
@@ -33,21 +37,18 @@ export class NgxGist implements Gist {
 
     // Additional properties
     this.languageOverride = args.languageOverride;
-    const highlightedFiles: NgxGist['highlightedFiles'] = [];
-    for (const key in this.files) {
-      if (this.files[key]) {
-        const file = this.files[key];
-        highlightedFiles.push({
-          ...file,
-          highlightedContent: getHighlightedContent(file.content),
-        });
-      }
-    }
-    this.highlightedFiles = highlightedFiles;
+    this.highlightedFiles = Object.values(this.files).map(
+      (file: GistFilesContent): HighlightedFiles[number] => ({
+        ...file,
+        highlightedContent: highlightContent(
+          file.content,
+          this.languageOverride,
+        ),
+      }),
+    );
   }
 
   /** Core gist properties */
-  /* eslint-disable @typescript-eslint/naming-convention */
   public readonly comments: number;
   public readonly comments_url: string;
   public readonly commits_url: string;
@@ -58,21 +59,24 @@ export class NgxGist implements Gist {
   public readonly forks_url: string;
   public readonly git_pull_url: string;
   public readonly git_push_url: string;
+  /** Additional properties */
+  public readonly highlightedFiles: HighlightedFiles;
   public readonly history: Array<io.TypeOf<typeof gistHistoryCodec>>;
   public readonly html_url: string;
   public readonly id: string;
+  /**
+   * The `highlight.js` language of every file, by name or alias. Without one, or
+   * with one that `highlight.js` does not know, it guesses the language.
+   */
+  public readonly languageOverride?: string;
   public readonly node_id: string;
   public readonly owner?: io.TypeOf<typeof gitHubUserCodec>;
   public readonly public: boolean;
   public readonly truncated: boolean;
   public readonly updated_at: Date;
+
   public readonly url: string;
   public readonly user?: unknown;
-  /* eslint-enable @typescript-eslint/naming-convention */
-
-  /** Additional properties */
-  public readonly highlightedFiles: HighlightedFiles;
-  public readonly languageOverride?: string;
 
   /**
    * Create a local, static gist object. Do not use this for fetched data.
@@ -80,32 +84,36 @@ export class NgxGist implements Gist {
    *
    * Use `deserialize` sibling function for remote "unknown" responses.
    *
-   * @param args Minimally necessary paramaters for displaying local code.
-   * @returns A 'partial' model in which unnecessary fields are dummny data.
+   * @param args Minimally necessary parameters for displaying local code.
+   * @returns A 'partial' model in which unnecessary fields are dummy data.
    */
   public static create(
-    args: { files: Files } & Partial<Pick<Gist, 'created_at' | 'description'>> & // Required // Optional
-      Pick<NgxGist, 'languageOverride'>, // Optional
+    args: Partial<Pick<Gist, 'created_at' | 'description'>> &
+      Pick<NgxGist, 'languageOverride'> & { files: Files },
   ): NgxGist {
-    const files: NgxGist['files'] = args.files.reduce((prev, curr) => {
-      const file: GistFilesContent = {
-        // Passed in values, use these.
-        content: curr.content,
-        filename: curr.filename,
-        // Leave these empty, not needed for a local, static model.
-        language: '',
-        raw_url: '',
-        size: 0,
-        truncated: false,
-        type: '',
-      };
-      return {
-        ...prev,
-        [curr.filename]: file,
-      };
-    }, {});
+    const files: NgxGist['files'] = args.files.reduce<NgxGist['files']>(
+      (
+        result: NgxGist['files'],
+        { content, filename }: Files[number],
+      ): NgxGist['files'] => ({
+        ...result,
+        [filename]: {
+          // Passed in values, use these.
+          content,
+          filename,
+          // Leave these empty, not needed for a local, static model.
+          language: '',
+          raw_url: '',
+          size: 0,
+          truncated: false,
+          type: '',
+        },
+      }),
+      {},
+    );
+
     return new NgxGist({
-      // Properties with settable values. These are the mimimum values needed
+      // Properties with settable values. These are the minimum values needed
       // for displaying non "remote".
       created_at: args.created_at ? new Date(args.created_at) : new Date(),
       description: args.description ?? '',
@@ -139,20 +147,15 @@ export class NgxGist implements Gist {
    * @returns Either the full model or null if deserialization fails.
    */
   public static deserialize(value: unknown): NgxGist | null {
-    const decoded =
+    const decoded: Gist | null =
       // Decode as object or continue
-      decodeValueElseNull(gistCodec)(value) ||
+      decodeValueElseNull(gistCodec)(value) ??
       // Decode as string or return null
       (isNonEmptyString(value)
         ? decodeValueElseNull(gistFromJsonStringCodec)(value)
         : null);
-    return decoded
-      ? new NgxGist({
-          ...decoded,
-          created_at: new Date(decoded.created_at),
-          updated_at: new Date(decoded.updated_at),
-        })
-      : null;
+
+    return decoded ? new NgxGist(decoded) : null;
   }
 }
 
@@ -164,15 +167,35 @@ interface HighlightedContent {
   highlightedContent: string;
 }
 
-function getHighlightedContent(
-  baseContent: string,
-  languageOverride?: string,
-): string {
-  if (languageOverride) {
-    return hljs.highlight(baseContent, { language: languageOverride }).value;
+/**
+ * `highlight.js` guesses a language by trying every one it has on the code. That
+ * takes seconds for a large file, so only the first characters are used for it.
+ */
+const GUESS_LENGTH: number = 10_000;
+
+function highlightContent(content: string, languageOverride?: string): string {
+  // An unknown language would throw, so that one is guessed too.
+  if (languageOverride && hljs.getLanguage(languageOverride)) {
+    return hljs.highlight(content, { language: languageOverride }).value;
   }
-  return hljs.highlightAuto(baseContent).value;
+
+  const guess: AutoHighlightResult = hljs.highlightAuto(
+    content.slice(0, GUESS_LENGTH),
+  );
+
+  return content.length > GUESS_LENGTH
+    ? hljs.highlight(content, { language: guess.language ?? 'plaintext' }).value
+    : guess.value;
 }
+
+/** GitHub sends `null` for a text that is empty. The model has `''` instead. */
+const gitHubTextCodec = new io.Type<string, string, unknown>(
+  'GitHubText',
+  (value: unknown): value is string => io.string.is(value),
+  (value: unknown, context: io.Context): io.Validation<string> =>
+    value === null ? io.success('') : io.string.validate(value, context),
+  io.identity,
+);
 
 const gitHubUserCodec = io.readonly(
   io.type({
@@ -181,7 +204,7 @@ const gitHubUserCodec = io.readonly(
     followers_url: io.string,
     following_url: io.string,
     gists_url: io.string,
-    gravatar_id: io.string,
+    gravatar_id: gitHubTextCodec,
     html_url: io.string,
     id: io.number,
     login: io.string,
@@ -199,7 +222,8 @@ const gitHubUserCodec = io.readonly(
 );
 
 const gistHistoryChangeStatusCodec = io.readonly(
-  io.type({
+  // GitHub leaves the numbers out when it can't tell them.
+  io.partial({
     additions: io.number,
     deletions: io.number,
     total: io.number,
@@ -212,25 +236,29 @@ const gistHistoryCodec = io.readonly(
     change_status: gistHistoryChangeStatusCodec,
     committed_at: io.union([dateCodec, io.string]),
     url: io.string,
-    user: gitHubUserCodec,
+    user: io.union([gitHubUserCodec, io.null]),
     version: io.string,
   }),
   'GistHistory',
 );
 
-const gistFilesContent = io.type({
+const gistFilesContentCodec = io.type({
   content: io.string,
   filename: io.string,
-  language: io.string,
+  language: gitHubTextCodec,
   raw_url: io.string,
   size: io.number,
   truncated: io.boolean,
   type: io.string,
 });
-type GistFilesContent = io.TypeOf<typeof gistFilesContent>;
+type GistFilesContent = io.TypeOf<typeof gistFilesContentCodec>;
 
-const gistFilesCodec = io.record(io.string, gistFilesContent);
+const gistFilesCodec = io.record(io.string, gistFilesContentCodec);
 
+/**
+ * Decodes a gist the way GitHub returns it. Use `decode` for a response, because
+ * it also turns a language or a description that is `null` into an empty text.
+ */
 export const gistCodec = io.readonly(
   io.intersection([
     io.type({
@@ -238,7 +266,7 @@ export const gistCodec = io.readonly(
       comments_url: io.string,
       commits_url: io.string,
       created_at: io.union([dateCodec, io.string]),
-      description: io.string,
+      description: gitHubTextCodec,
       files: gistFilesCodec,
       forks: io.UnknownArray,
       forks_url: io.string,

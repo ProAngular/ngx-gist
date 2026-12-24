@@ -1,8 +1,8 @@
 import { Component } from '@angular/core';
 
-import { NgxGistComponent } from '../public/ngx-gist.component';
-import { NgxGist } from '../public/ngx-gist.model';
+import { NgxGist, NgxGistComponent } from 'src/app/public/public';
 
+/** One example for each way to use the library. */
 @Component({
   selector: 'ngx-example',
   templateUrl: './example.component.html',
@@ -10,7 +10,7 @@ import { NgxGist } from '../public/ngx-gist.model';
   styleUrl: './example.component.scss',
 })
 export class ExampleComponent {
-  public readonly localGistObject = NgxGist.create({
+  protected readonly localGistObject: NgxGist = NgxGist.create({
     // Required
     files: [
       {
@@ -28,13 +28,13 @@ export class ExampleComponent {
   });
 }
 
-const getTimeSnippet = `
+const getTimeSnippet: string = `
 function getTime(): number {
   return new Date().getTime();
 }
 `.trimStart();
 
-const printHelloWorldSnippet = `
+const printHelloWorldSnippet: string = `
 function printHelloWorld() {
   console.log('Hello world!');
 }
